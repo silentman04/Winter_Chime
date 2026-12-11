@@ -57,15 +57,21 @@
                 <div class="text-xs uppercase tracking-widest opacity-60 font-medium">Winter Chime</div>
                 <div id="status-subtitle" class="text-xs mt-0.5 font-medium">Active · Every 1 hr</div>
               </div>
-              <button onclick="toggleTheme()" title="Toggle Theme"
-                class="phone-surface w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer">
-                <span id="theme-icon" class="text-sm">☀</span>
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="palette-btn" onclick="togglePalette()" title="Toggle Wallpaper / Pastel"
+                  class="phone-surface px-2.5 py-1.5 rounded-full text-xs font-medium border cursor-pointer">
+                  Pastel
+                </button>
+                <button onclick="toggleTheme()" title="Toggle Theme"
+                  class="phone-surface w-8 h-8 rounded-full flex items-center justify-center border cursor-pointer">
+                  <span id="theme-icon" class="text-xs">☀</span>
+                </button>
+              </div>
             </div>
 
             <!-- Center Hero: Countdown Ring -->
-            <div class="my-5 flex flex-col items-center justify-center">
-              <div class="relative w-48 h-48 flex items-center justify-center">
+            <div class="my-3 flex flex-col items-center justify-center">
+              <div class="relative w-44 h-44 flex items-center justify-center">
                 <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
                   <circle id="ring-track" cx="90" cy="90" r="78" fill="none" stroke-width="6" />
                   <circle id="ring-progress" cx="90" cy="90" r="78" fill="none" stroke-width="6"
@@ -73,19 +79,24 @@
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span class="text-xs uppercase tracking-wider opacity-60">Next Chime</span>
-                  <span id="countdown-display" class="text-4xl font-light tabular-nums tracking-tight mt-1">59:42</span>
+                  <span id="countdown-display" class="text-3xl font-light tabular-nums tracking-tight mt-1">59:42</span>
                   <span id="next-time-label" class="text-xs opacity-70 mt-1">at 3:58 PM</span>
                 </div>
               </div>
             </div>
 
+            <!-- Primary Action right under the timer circle -->
+            <div class="mb-3">
+              <button id="toggle-active-btn" onclick="toggleActive()"
+                class="w-full py-3 rounded-2xl text-sm font-semibold tracking-wide cursor-pointer transition active:scale-[0.99]">
+                Pause Chimes
+              </button>
+            </div>
+
             <!-- Interval Selector -->
-            <div class="space-y-3">
+            <div class="space-y-2.5">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-medium opacity-75">Chime Interval</span>
-                <button onclick="playChime()" class="text-xs font-medium underline underline-offset-2 cursor-pointer opacity-85 hover:opacity-100">
-                  Test Chime ♪
-                </button>
               </div>
 
               <!-- Preset Pills -->
@@ -117,12 +128,19 @@
               </div>
             </div>
 
-            <!-- Bottom Primary Action -->
-            <div class="mt-5 pt-2">
-              <button id="toggle-active-btn" onclick="toggleActive()"
-                class="w-full py-3.5 rounded-2xl text-sm font-semibold tracking-wide cursor-pointer transition active:scale-[0.99]">
-                Pause Chimes
-              </button>
+            <!-- Sound Selector (All 3 Chimes) -->
+            <div class="space-y-2 mt-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium opacity-75">Chime Sound</span>
+                <button onclick="playChime()" class="text-xs font-medium underline underline-offset-2 cursor-pointer opacity-85 hover:opacity-100">
+                  Test Selected ♪
+                </button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="selectSound('bell')" data-sound="bell" class="sound-btn py-2 px-1.5 rounded-xl text-xs font-medium border cursor-pointer truncate">Warm Bell</button>
+                <button onclick="selectSound('wood')" data-sound="wood" class="sound-btn py-2 px-1.5 rounded-xl text-xs font-medium border cursor-pointer truncate">Marimba</button>
+                <button onclick="selectSound('frost')" data-sound="frost" class="sound-btn py-2 px-1.5 rounded-xl text-xs font-medium border cursor-pointer truncate">Frost</button>
+              </div>
             </div>
 
           </div>
@@ -167,32 +185,32 @@
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
           <h2 class="text-sm font-semibold">Screen & Interaction Flow</h2>
           <ul class="text-xs text-[var(--muted-foreground)] space-y-2 list-disc pl-4 leading-relaxed">
-            <li><strong class="text-[var(--foreground)]">Single-Screen Simplicity:</strong> Everything lives on one uncluttered screen—no nested menus required for daily use.</li>
-            <li><strong class="text-[var(--foreground)]">Quick Presets + Custom Interval:</strong> One-tap pills for <code>20m</code>, <code>30m</code>, and <code>1h</code>, plus a <code>Custom</code> option for any hours + minutes combination (e.g., every 45m or every 2h).</li>
-            <li><strong class="text-[var(--foreground)]">Live Countdown Ring:</strong> Shows exact time remaining until the next chime and the clock time it will ring.</li>
-            <li><strong class="text-[var(--foreground)]">Sound Preview:</strong> Tap <em>Test Chime</em> to preview the soft bell tone before leaving it running.</li>
+            <li><strong class="text-[var(--foreground)]">Immediate Start / Pause:</strong> The primary <em>Start / Pause Chimes</em> button sits directly under the live countdown ring for one-tap control.</li>
+            <li><strong class="text-[var(--foreground)]">Quick Presets + Custom Interval:</strong> One-tap pills for <code>20m</code>, <code>30m</code>, and <code>1h</code>, plus a <code>Custom</code> option for any hours + minutes combination.</li>
+            <li><strong class="text-[var(--foreground)]">Three Built-in Chime Sounds:</strong> Choose between <em>Warm Bell</em>, <em>Soft Marimba</em>, and <em>Winter Frost</em> with instant tap-to-preview.</li>
+            <li><strong class="text-[var(--foreground)]">Lockscreen & Notification Countdown:</strong> Shows an ongoing silent countdown timer on the lockscreen and notification shade with a quick <em>Pause</em> action.</li>
           </ul>
         </div>
 
-        <!-- Proposed Android Tech Stack -->
+        <!-- Implemented Android Tech Stack -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
-          <h2 class="text-sm font-semibold">Proposed Android Architecture (Once Approved)</h2>
+          <h2 class="text-sm font-semibold">Android Architecture</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--muted-foreground)]">
             <div class="p-2.5 rounded-lg border border-[var(--border)]">
               <div class="font-medium text-[var(--foreground)]">UI: Kotlin + Jetpack Compose</div>
-              <div class="mt-0.5">Material 3 with custom OLED dark & warm light themes.</div>
+              <div class="mt-0.5">Material 3 Dynamic Color (wallpaper) + OLED Winter Pastel themes.</div>
             </div>
             <div class="p-2.5 rounded-lg border border-[var(--border)]">
               <div class="font-medium text-[var(--foreground)]">Scheduling: AlarmManager</div>
-              <div class="mt-0.5">Exact background chimes even when screen is off or in Doze.</div>
+              <div class="mt-0.5">Exact Doze-safe alarms + native chronometer lockscreen countdown.</div>
             </div>
             <div class="p-2.5 rounded-lg border border-[var(--border)]">
-              <div class="font-medium text-[var(--foreground)]">Audio: Bundled Warm Chime</div>
-              <div class="mt-0.5">Gentle bell chime played via MediaPlayer / Notification channel.</div>
+              <div class="font-medium text-[var(--foreground)]">Audio: 16-bit PCM Synthesizer</div>
+              <div class="mt-0.5">Transient audio ducking via USAGE_NOTIFICATION—never pauses music.</div>
             </div>
             <div class="p-2.5 rounded-lg border border-[var(--border)]">
               <div class="font-medium text-[var(--foreground)]">Persistence: DataStore</div>
-              <div class="mt-0.5">Remembers interval, active state, and theme across reboots.</div>
+              <div class="mt-0.5">Remembers interval, sound, theme, and reschedules after reboot.</div>
             </div>
           </div>
         </div>
@@ -227,7 +245,9 @@
     };
 
     let currentTheme = 'dark';
+    let useWallpaperPalette = false;
     let selectedPreset = 60; // minutes or 'custom'
+    let selectedSound = 'bell';
     let intervalMinutes = 60;
     let isActive = true;
     let remainingSeconds = 59 * 60 + 42;
@@ -262,7 +282,33 @@
       btnLight.style.color = currentTheme === 'light' ? 'var(--primary-foreground)' : 'var(--foreground)';
 
       updatePresetStyles();
+      updateSoundStyles();
       updateActionBtn();
+    }
+
+    function togglePalette() {
+      useWallpaperPalette = !useWallpaperPalette;
+      document.getElementById('palette-btn').textContent = useWallpaperPalette ? 'Wallpaper' : 'Pastel';
+      themes.dark.accent = useWallpaperPalette ? '#B8C9FF' : '#F4B896';
+      themes.light.accent = useWallpaperPalette ? '#4A63A8' : '#D98A6C';
+      applyTheme();
+    }
+
+    function selectSound(sound) {
+      selectedSound = sound;
+      updateSoundStyles();
+      playChime();
+    }
+
+    function updateSoundStyles() {
+      const t = themes[currentTheme];
+      document.querySelectorAll('.sound-btn').forEach(btn => {
+        const val = btn.getAttribute('data-sound');
+        const active = selectedSound === val;
+        btn.style.backgroundColor = active ? t.accent : t.surface;
+        btn.style.color = active ? t.accentText : t.text;
+        btn.style.borderColor = active ? t.accent : t.border;
+      });
     }
 
     function setTheme(mode) {
@@ -379,24 +425,36 @@
       renderCountdown();
     }
 
+    function playTone(ctx, freq, startOffset, duration, type, peakGain) {
+      const now = ctx.currentTime + startOffset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
     function playChime() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const now = ctx.currentTime;
-        // Gentle two-note warm bell chime
-        [523.25, 659.25].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.18);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.18 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.18 + 1.4);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + idx * 0.18);
-          osc.stop(now + idx * 0.18 + 1.45);
-        });
+        if (selectedSound === 'bell') {
+          playTone(ctx, 523.25, 0.0, 1.35, 'sine', 0.16);
+          playTone(ctx, 1046.5, 0.0, 0.70, 'sine', 0.04);
+          playTone(ctx, 659.25, 0.2, 1.55, 'sine', 0.16);
+        } else if (selectedSound === 'wood') {
+          playTone(ctx, 392.00, 0.0, 0.45, 'triangle', 0.20);
+          playTone(ctx, 587.33, 0.16, 0.55, 'triangle', 0.18);
+        } else {
+          playTone(ctx, 659.25, 0.0, 1.05, 'sine', 0.12);
+          playTone(ctx, 830.61, 0.14, 1.15, 'sine', 0.12);
+          playTone(ctx, 987.77, 0.28, 1.45, 'sine', 0.14);
+        }
       } catch (e) {
         // Ignore if audio context blocked
       }
