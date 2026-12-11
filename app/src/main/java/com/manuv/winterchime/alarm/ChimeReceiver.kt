@@ -16,15 +16,15 @@ class ChimeReceiver : BroadcastReceiver() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                if (intent?.action == ChimeScheduler.ACTION_PAUSE) {
+                    ChimeScheduler.cancel(appContext)
+                    return@launch
+                }
+
                 val prefs = ChimePreferences(appContext)
                 val settings = prefs.getCurrent()
                 if (settings.isActive) {
                     ChimePlayer.play(appContext, settings.chimeSound)
-                    ChimeScheduler.postChimeNotification(
-                        appContext,
-                        settings.chimeSound,
-                        settings.intervalMinutes
-                    )
                     ChimeScheduler.scheduleNext(appContext, settings.intervalMinutes)
                 }
             } finally {

@@ -15,8 +15,10 @@ import androidx.core.app.NotificationCompat
 object ChimeScheduler {
 
     private const val ALARM_REQUEST_CODE = 1001
-    private const val CHANNEL_ID = "winter_chime_alerts"
+    private const val PAUSE_REQUEST_CODE = 1002
+    private const val CHANNEL_ID = "winter_chime_status"
     private const val NOTIFICATION_ID = 2001
+    const val ACTION_PAUSE = "com.manuv.winterchime.ACTION_PAUSE"
 
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -27,7 +29,15 @@ object ChimeScheduler {
     suspend fun scheduleNext(context: Context, intervalMinutes: Int): Long {
         val triggerAtMs = System.currentTimeMillis() + intervalMinutes * 60_000L
         scheduleAt(context, triggerAtMs)
-        ChimePreferences(context).setActiveState(isActive = true, nextChimeEpochMs = triggerAtMs)
+        val prefs = ChimePreferences(context)
+        prefs.setActiveState(isActive = true, nextChimeEpochMs = triggerAtMs)
+        val settings = prefs.getCurrent()
+        showOngoingCountdownNotification(
+            context = context,
+            sound = settings.chimeSound,
+            intervalMinutes = intervalMinutes,
+            nextChimeEpochMs = triggerAtMs
+        )
         return triggerAtMs
     }
 
@@ -54,17 +64,29 @@ object ChimeScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarmManager.cancel(buildPendingIntent(context))
         ChimePreferences(context).setActiveState(isActive = false, nextChimeEpochMs = 0L)
+        cancelOngoingNotification(context)
     }
 
-    fun postChimeNotification(context: Context, sound: ChimeSound, intervalMinutes: Int) {
+    fun cancelOngoingNotification(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(NOTIFICATION_ID)
+    }
+
+    fun showOngoingCountdownNotification(
+        context: Context,
+        sound: ChimeSound,
+        intervalMinutes: Int,
+        nextChimeEpochMs: Long
+    ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Hourly Chimes",
+            "Active Chime Timer",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Silent status alert when a scheduled chime rings"
+            description = "Shows the live countdown to the next chime on the lockscreen and notification shade"
             setSound(null, null)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
 
@@ -72,6 +94,13 @@ object ChimeScheduler {
             context,
             0,
             Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val pauseIntent = PendingIntent.getBroadcast(
+            context,
+            PAUSE_REQUEST_CODE,
+            Intent(context, ChimeReceiver::class.java).setAction(ACTION_PAUSE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -84,11 +113,19 @@ object ChimeScheduler {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Winter Chime")
-            .setContentText("${sound.displayName} · Every $label")
-            .setContentIntent(openAppIntent)
-            .setAutoCancel(true)
+            .setContentTitle("Winter Chime · Every $label")
+            .setContentText("Next chime (${sound.displayName})")
+            .setWhen(nextChimeEpochMs)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(openAppIntent)
+            .addAction(0, "Pause", pauseIntent)
             .build()
 
         runCatching { manager.notify(NOTIFICATION_ID, notification) }

@@ -262,14 +262,14 @@ fun ChimeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 val trackColor = MaterialTheme.colorScheme.outlineVariant
                 val accentColor = MaterialTheme.colorScheme.primary
 
                 Box(
-                    modifier = Modifier.size(210.dp),
+                    modifier = Modifier.size(204.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -315,6 +315,47 @@ fun ChimeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+
+            // Primary Start / Pause Action right under the timer circle
+            if (settings.isActive) {
+                FilledTonalButton(
+                    onClick = {
+                        scope.launch { ChimeScheduler.cancel(context) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        text = "Pause Chimes",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(
+                        text = "Start Chimes",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
 
@@ -462,7 +503,17 @@ fun ChimeScreen(
                         val selected = settings.chimeSound == sound
                         Surface(
                             onClick = {
-                                scope.launch { prefs.setChimeSound(sound) }
+                                scope.launch {
+                                    prefs.setChimeSound(sound)
+                                    if (settings.isActive && settings.nextChimeEpochMs > 0L) {
+                                        ChimeScheduler.showOngoingCountdownNotification(
+                                            context = context,
+                                            sound = sound,
+                                            intervalMinutes = settings.intervalMinutes,
+                                            nextChimeEpochMs = settings.nextChimeEpochMs
+                                        )
+                                    }
+                                }
                                 scope.launch(Dispatchers.IO) { ChimePlayer.play(context, sound) }
                             },
                             shape = RoundedCornerShape(16.dp),
@@ -519,48 +570,6 @@ fun ChimeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Primary Start / Pause Action
-            if (settings.isActive) {
-                FilledTonalButton(
-                    onClick = {
-                        scope.launch { ChimeScheduler.cancel(context) }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Text(
-                        text = "Pause Chimes",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text(
-                        text = "Start Chimes",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
         }
     }
 }
