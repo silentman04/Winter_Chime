@@ -16,7 +16,8 @@ object ChimeScheduler {
 
     private const val ALARM_REQUEST_CODE = 1001
     private const val PAUSE_REQUEST_CODE = 1002
-    private const val CHANNEL_ID = "winter_chime_status"
+    private const val LEGACY_CHANNEL_ID = "winter_chime_status"
+    private const val CHANNEL_ID = "winter_chime_lockscreen_v2"
     private const val NOTIFICATION_ID = 2001
     const val ACTION_PAUSE = "com.manuv.winterchime.ACTION_PAUSE"
 
@@ -79,13 +80,17 @@ object ChimeScheduler {
         nextChimeEpochMs: Long
     ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Remove old IMPORTANCE_LOW channel so lockscreen visibility takes effect immediately
+        runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Active Chime Timer",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Shows the live countdown to the next chime on the lockscreen and notification shade"
             setSound(null, null)
+            enableVibration(false)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
@@ -122,6 +127,7 @@ object ChimeScheduler {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(openAppIntent)
