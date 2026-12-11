@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winter Chime — Minimal Interval Chime for Android</title>
+  <meta
+    name="description"
+    content="A minimal, battery-optimized Android application that plays gentle, customizable interval chimes—with true OLED black dark mode, warm winter pastels, and zero internet permissions."
+  />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #161311;
+      --surface-elevated: #211c18;
+      --border: rgba(245, 239, 234, 0.12);
+      --primary: #f4b896;
+      --primary-text: #1c130e;
+      --secondary: #a8c3a4;
+      --text: #f5efea;
+      --muted: #b7aca3;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    [data-theme="light"] {
+      --bg: #faf6f0;
+      --surface: #f1e9de;
+      --surface-elevated: #e7dccd;
+      --border: rgba(44, 36, 30, 0.12);
+      --primary: #c97355;
+      --primary-text: #fffaf6;
+      --secondary: #6b8f71;
+      --text: #2c241e;
+      --muted: #6d5f54;
+      --shadow: 0 18px 40px rgba(44, 36, 30, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      display: inline-block;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      font-size: 0.92rem;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .theme-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+      text-align: center;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--secondary);
+    }
+
+    h1 {
+      margin: 0 auto 16px;
+      font-size: clamp(2.2rem, 5vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      max-width: 720px;
+    }
+
+    .hero p {
+      margin: 0 auto 28px;
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+
+    .cta-group {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 0.98rem;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-text);
+      box-shadow: var(--shadow);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+    }
+
+    .sub-links {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .sub-links a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .sub-links a:hover {
+      text-decoration: underline;
+    }
+
+    /* Sections */
+    section {
+      padding: 40px 0;
+    }
+
+    .section-title {
+      font-size: 1.7rem;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-subtitle {
+      margin: 0 0 26px;
+      color: var(--muted);
+      max-width: 680px;
+    }
+
+    /* Screenshots */
+    .screenshots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 22px;
+    }
+
+    figure {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      background: #0d0b0a;
+    }
+
+    figcaption {
+      margin-top: 12px;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+
+    figcaption strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      color: var(--primary);
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    /* Install & Compatibility */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+
+    ol.steps {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    ol.steps li {
+      margin-bottom: 10px;
+    }
+
+    ol.steps strong {
+      color: var(--text);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-elevated);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    footer a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+      .hero {
+        padding: 44px 0 30px;
+      }
+      .nav-link {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Winter Chime</span>
+      </a>
+      <nav class="nav-actions" aria-label="Primary">
+        <a class="nav-link" href="#screenshots">Screenshots</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#install">Install APK</a>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle color theme">
+          Winter Morning
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="badge-row">
+        <span class="pill">100% Offline · No INTERNET Permission</span>
+        <span class="pill">Android 8.0+ (minSdk 26)</span>
+        <span class="pill">Material 3 &amp; OLED Dark</span>
+      </div>
+      <h1>Gentle interval chimes, built for calm &amp; battery life.</h1>
+      <p>
+        Winter Chime is a minimal, privacy-first Android app that plays soft customizable chimes at
+        your chosen interval—designed with a warm winter pastel palette, true OLED black dark mode,
+        and Material 3 Dynamic Color.
+      </p>
+      <div class="cta-group">
+        <a
+          class="btn btn-primary"
+          href="https://github.com/silentman04/Winter_Chime/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Download Latest APK
+        </a>
+        <a
+          class="btn btn-secondary"
+          href="https://github.com/silentman04/Winter_Chime"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View Source on GitHub
+        </a>
+      </div>
+      <div class="sub-links">
+        <a href="https://github.com/silentman04/Winter_Chime/releases" target="_blank" rel="noopener noreferrer">
+          All Releases &amp; SHA-256 Checksums
+        </a>
+        <span>·</span>
+        <a href="./chime-design-preview.html">Interactive Design Preview</a>
+        <span>·</span>
+        <a href="./chime-sound-preview.html">Chime Sound Preview</a>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2 class="section-title">Screenshots</h2>
+      <p class="section-subtitle">
+        Switch between the custom Warm Winter Pastel theme and Android 12+ wallpaper-based Dynamic
+        Color in both OLED Dark and Warm Light modes.
+      </p>
+      <div class="screenshots-grid">
+        <figure>
+          <img
+            src="./screenshots/pastel-modes.png"
+            alt="Winter Chime Warm Winter Pastel theme in Dark and Light modes"
+            loading="lazy"
+          />
+          <figcaption>
+            <strong>Warm Winter Pastel (Dark &amp; Light)</strong>
+            True <code>#000000</code> OLED black ("Winter Night") paired with Mulled Apricot accents,
+            or Warm Oat ("Winter Morning") with Spiced Cinnamon accents.
+          </figcaption>
+        </figure>
+        <figure>
+          <img
+            src="./screenshots/wallpaper-modes.png"
+            alt="Winter Chime Wallpaper Dynamic Color theme in Dark and Light modes"
+            loading="lazy"
+          />
+          <figcaption>
+            <strong>Wallpaper Dynamic Color (Material You)</strong>
+            Adapts automatically to your Android 12+ wallpaper palette across Dark and Light modes.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Features &amp; Privacy</h2>
+      <p class="section-subtitle">
+        Thoughtfully engineered to stay out of your way—no background polling, no ads, and no
+        network access.
+      </p>
+      <div class="cards-grid">
+        <article class="card">
+          <h3>Flexible Intervals</h3>
+          <p>
+            One-tap presets for <strong>20m</strong>, <strong>30m</strong>, and <strong>1h</strong>,
+            plus a custom hours &amp; minutes picker.
+          </p>
+        </article>
+        <article class="card">
+          <h3>3 Built-in Chime Tones</h3>
+          <p>
+            Synthesized 16-bit PCM sounds—<strong>Warm Bell</strong>, <strong>Soft Marimba</strong>,
+            and <strong>Winter Frost</strong>—with instant in-app preview.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Non-Intrusive Audio</h3>
+          <p>
+            Plays via notification audio with transient ducking, so music or podcasts gently dip
+            instead of pausing.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Battery-Optimized</h3>
+          <p>
+            Uses <code>AlarmManager</code> exact alarms with zero background polling and automatically
+            reschedules after device reboots.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Lockscreen Countdown</h3>
+          <p>
+            Displays a silent ongoing chronometer countdown on your lockscreen and notification shade
+            with a one-tap <strong>Pause</strong> action.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Zero Data Collection</h3>
+          <p>
+            Does not declare the <code>INTERNET</code> permission. Preferences stay strictly local via
+            Jetpack DataStore.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2 class="section-title">Download &amp; Install</h2>
+      <p class="section-subtitle">
+        Pre-built APKs are published on GitHub Releases along with SHA-256 checksums for verification.
+      </p>
+      <div class="two-col">
+        <div class="card">
+          <h3>Installing the APK</h3>
+          <ol class="steps">
+            <li>
+              Download the <code>.apk</code> file from
+              <a href="https://github.com/silentman04/Winter_Chime/releases/latest" target="_blank" rel="noopener noreferrer">
+                GitHub Releases
+              </a>.
+            </li>
+            <li>
+              <strong>(Optional)</strong> Verify its <strong>SHA-256 checksum</strong> against the
+              release notes.
+            </li>
+            <li>Open the <code>.apk</code> on your Android device to install.</li>
+            <li>
+              Grant <strong>Notifications</strong> and <strong>Exact Alarms</strong> permissions when
+              prompted so chimes ring reliably.
+            </li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Compatibility Note</h3>
+          <p style="margin-bottom: 12px;">
+            Built with <code>minSdk 26</code> (<strong>Android 8.0 Oreo</strong> and above) and
+            <code>targetSdk 35</code> (Android 15).
+          </p>
+          <p>
+            Currently tested on <strong>Android 17</strong> (Google Pixel 9a). If you run it on
+            Android 8.0–16, feedback or bug reports via
+            <a href="https://github.com/silentman04/Winter_Chime/issues" target="_blank" rel="noopener noreferrer">
+              GitHub Issues
+            </a>
+            are welcome.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>Winter Chime · Open-source Android app by <a href="https://github.com/silentman04" target="_blank" rel="noopener noreferrer">silentman04</a></span>
+    <span>
+      <a href="https://silentman04.github.io/">All Projects</a> ·
+      <a href="https://github.com/silentman04/Winter_Chime" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+    </span>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("themeToggle");
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      let theme = localStorage.getItem("wc-theme") || (prefersLight ? "light" : "dark");
+
+      function applyTheme(next) {
+        theme = next;
+        if (next === "light") {
+          root.setAttribute("data-theme", "light");
+          btn.textContent = "Winter Night";
+        } else {
+          root.removeAttribute("data-theme");
+          btn.textContent = "Winter Morning";
+        }
+        localStorage.setItem("wc-theme", next);
+      }
+
+      applyTheme(theme);
+      btn.addEventListener("click", function () {
+        applyTheme(theme === "light" ? "dark" : "light");
+      });
+    })();
+  </script>
+</body>
+</html>
