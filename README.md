@@ -61,8 +61,8 @@ Pre-built APKs can be downloaded from the **GitHub Releases** page of this repos
 ### Steps
 1. Clone the repository:
    ```bash
-   git clone https://github.com/<your-username>/chimeApp.git
-   cd chimeApp
+   git clone https://github.com/silentman04/Winter_Chime.git
+   cd Winter_Chime
    ```
 2. **In Android Studio:** Open the `chimeApp` folder, ensure **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK** is set to **JDK 17 or 21**, and click **Run ▶**.
 3. **Or via Command Line:**
