@@ -32,11 +32,23 @@ A minimal, battery-optimized Android application that plays gentle, customizable
 
 ---
 
-## Design Previews
+## Screenshots & Color Palette
 
-Interactive HTML previews created during the design phase are included in [`docs/`](docs/):
-- [`docs/chime-design-preview.html`](docs/chime-design-preview.html) — Interactive phone mockup, layout, and color palette
-- [`docs/chime-sound-preview.html`](docs/chime-sound-preview.html) — Web Audio API preview of the three chime sounds
+### Warm Winter Pastel (Dark & Light)
+![Warm Winter Pastel — Dark and Light Modes](docs/screenshots/pastel-modes.png)
+
+| Role | OLED Dark ("Winter Night") | Warm Light ("Winter Morning") |
+| --- | --- | --- |
+| **Canvas / Background** | `#000000` (True OLED Black) | `#FAF6F0` (Warm Oat) |
+| **Card / Surface** | `#161311` (Warm Charcoal) | `#F1E9DE` (Soft Linen) |
+| **Primary Accent** | `#F4B896` (Mulled Apricot) | `#C97355` (Spiced Cinnamon) |
+| **Secondary Accent** | `#A8C3A4` (Soft Pine) | `#6B8F71` (Frosted Pine) |
+| **Primary Text** | `#F5EFEA` (Warm Snow) | `#2C241E` (Espresso) |
+
+### Wallpaper Dynamic Color (Android 12+ Material You — Dark & Light)
+![Wallpaper Dynamic Color — Dark and Light Modes](docs/screenshots/wallpaper-modes.png)
+
+*(Interactive HTML mockups are also archived in [`docs/`](docs/) for local viewing.)*
 
 ---
 
