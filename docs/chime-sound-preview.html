@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-3 min-w-0">
+    <!-- Top bar: Volume control + status -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <span id="now-playing" class="text-[var(--muted-foreground)] font-medium">Tap a chime to listen</span>
+      <label class="text-[var(--muted-foreground)] flex items-center gap-2">
+        Volume
+        <input id="vol" type="range" min="0.1" max="1" step="0.05" value="0.6" class="accent-[var(--primary)] w-24 cursor-pointer" />
+      </label>
+    </div>
+
+    <!-- Chime options -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <button onclick="playOption('bell', this)"
+        class="chime-btn text-left p-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold">Warm Bell</span>
+          <span class="text-xs text-[var(--primary)]">▶ Play</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">Soft two-note chime (C5 → E5)</p>
+      </button>
+
+      <button onclick="playOption('wood', this)"
+        class="chime-btn text-left p-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold">Soft Marimba</span>
+          <span class="text-xs text-[var(--primary)]">▶ Play</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">Cozy woody tap (G4 → D5)</p>
+      </button>
+
+      <button onclick="playOption('frost', this)"
+        class="chime-btn text-left p-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold">Winter Frost</span>
+          <span class="text-xs text-[var(--primary)]">▶ Play</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">Airy 3-note shimmer (E5 → B5)</p>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let audioCtx = null;
+
+    function getCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(ctx, freq, startOffset, duration, type, peakGain) {
+      const now = ctx.currentTime + startOffset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peakGain, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
+    function playOption(kind, btn) {
+      const ctx = getCtx();
+      const vol = parseFloat(document.getElementById('vol').value);
+      const label = document.getElementById('now-playing');
+
+      document.querySelectorAll('.chime-btn').forEach(b => b.classList.remove('ring-1', 'ring-[var(--primary)]'));
+      btn.classList.add('ring-1', 'ring-[var(--primary)]');
+
+      if (kind === 'bell') {
+        label.textContent = 'Playing: Warm Bell';
+        playTone(ctx, 523.25, 0.0, 1.4, 'sine', 0.25 * vol);      // C5
+        playTone(ctx, 1046.5, 0.0, 0.7, 'sine', 0.06 * vol);      // gentle overtone
+        playTone(ctx, 659.25, 0.2, 1.6, 'sine', 0.25 * vol);      // E5
+        playTone(ctx, 1318.5, 0.2, 0.8, 'sine', 0.05 * vol);      // gentle overtone
+      } else if (kind === 'wood') {
+        label.textContent = 'Playing: Soft Marimba';
+        playTone(ctx, 392.00, 0.0, 0.45, 'triangle', 0.30 * vol); // G4
+        playTone(ctx, 587.33, 0.16, 0.55, 'triangle', 0.28 * vol); // D5
+      } else if (kind === 'frost') {
+        label.textContent = 'Playing: Winter Frost';
+        playTone(ctx, 659.25, 0.0, 1.1, 'sine', 0.18 * vol);      // E5
+        playTone(ctx, 830.61, 0.14, 1.2, 'sine', 0.18 * vol);     // G#5
+        playTone(ctx, 987.77, 0.28, 1.5, 'sine', 0.20 * vol);     // B5
+      }
+    }
+  </script>
+</body>
+</html>
