@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winter Chime — Android App Design Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Smooth transitions for theme switching inside the phone mockup */
+    .phone-screen, .phone-surface, .phone-pill, .phone-text {
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 m-0">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">Winter Chime — UI Design Preview</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          Interactive Android mockup · Toggle Dark/Light mode, switch intervals, or test the chime sound.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-dark" onclick="setTheme('dark')"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border)] transition cursor-pointer">
+          OLED Dark Mode
+        </button>
+        <button id="btn-light" onclick="setTheme('light')"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border)] transition cursor-pointer">
+          Warm Light Mode
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid: Phone Mockup + Design Specs -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Interactive Android Phone Mockup -->
+      <div class="lg:col-span-5 flex justify-center">
+        <div class="w-[320px] rounded-[42px] p-3 bg-[#1F1D1B] shadow-2xl border border-[#38332E]">
+          <!-- Phone Inner Screen -->
+          <div id="phone-screen" class="phone-screen rounded-[32px] overflow-hidden flex flex-col justify-between min-h-[620px] p-5 relative">
+
+            <!-- Status Bar -->
+            <div class="flex items-center justify-between text-xs opacity-70 px-1">
+              <span class="tabular-nums font-medium">14:58</span>
+              <div class="w-16 h-4 rounded-full bg-current opacity-15"></div>
+              <span class="tabular-nums">92%</span>
+            </div>
+
+            <!-- App Top Bar -->
+            <div class="flex items-center justify-between mt-3">
+              <div>
+                <div class="text-xs uppercase tracking-widest opacity-60 font-medium">Winter Chime</div>
+                <div id="status-subtitle" class="text-xs mt-0.5 font-medium">Active · Every 1 hr</div>
+              </div>
+              <button onclick="toggleTheme()" title="Toggle Theme"
+                class="phone-surface w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer">
+                <span id="theme-icon" class="text-sm">☀</span>
+              </button>
+            </div>
+
+            <!-- Center Hero: Countdown Ring -->
+            <div class="my-5 flex flex-col items-center justify-center">
+              <div class="relative w-48 h-48 flex items-center justify-center">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
+                  <circle id="ring-track" cx="90" cy="90" r="78" fill="none" stroke-width="6" />
+                  <circle id="ring-progress" cx="90" cy="90" r="78" fill="none" stroke-width="6"
+                    stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="140" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span class="text-xs uppercase tracking-wider opacity-60">Next Chime</span>
+                  <span id="countdown-display" class="text-4xl font-light tabular-nums tracking-tight mt-1">59:42</span>
+                  <span id="next-time-label" class="text-xs opacity-70 mt-1">at 3:58 PM</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interval Selector -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium opacity-75">Chime Interval</span>
+                <button onclick="playChime()" class="text-xs font-medium underline underline-offset-2 cursor-pointer opacity-85 hover:opacity-100">
+                  Test Chime ♪
+                </button>
+              </div>
+
+              <!-- Preset Pills -->
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="selectPreset(20)" data-preset="20" class="preset-btn py-2 rounded-xl text-xs font-medium border cursor-pointer">20m</button>
+                <button onclick="selectPreset(30)" data-preset="30" class="preset-btn py-2 rounded-xl text-xs font-medium border cursor-pointer">30m</button>
+                <button onclick="selectPreset(60)" data-preset="60" class="preset-btn py-2 rounded-xl text-xs font-medium border cursor-pointer">1h</button>
+                <button onclick="selectPreset('custom')" data-preset="custom" class="preset-btn py-2 rounded-xl text-xs font-medium border cursor-pointer">Custom</button>
+              </div>
+
+              <!-- Custom Picker (visible when Custom is active) -->
+              <div id="custom-panel" class="phone-surface rounded-2xl p-3 border hidden space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="opacity-75">Custom interval</span>
+                  <span id="custom-readout" class="font-medium tabular-nums">1 hr 30 min</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="text-xs opacity-80 flex flex-col gap-1">
+                    Hours
+                    <input id="custom-hours" type="number" min="0" max="24" value="1" oninput="updateCustom()"
+                      class="phone-input w-full rounded-lg px-2.5 py-1.5 text-xs border tabular-nums outline-none" />
+                  </label>
+                  <label class="text-xs opacity-80 flex flex-col gap-1">
+                    Minutes
+                    <input id="custom-mins" type="number" min="0" max="59" value="30" oninput="updateCustom()"
+                      class="phone-input w-full rounded-lg px-2.5 py-1.5 text-xs border tabular-nums outline-none" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Primary Action -->
+            <div class="mt-5 pt-2">
+              <button id="toggle-active-btn" onclick="toggleActive()"
+                class="w-full py-3.5 rounded-2xl text-sm font-semibold tracking-wide cursor-pointer transition active:scale-[0.99]">
+                Pause Chimes
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Design Breakdown & Palette -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- Theme Palette Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold">Warm Winter Pastel Palette</h2>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Designed to feel calm and cozy in winter—true OLED black at night to save battery and avoid harsh glare, and warm oat-cream during the day, paired with soft apricot, cinnamon, and pine accents.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <!-- Dark Palette -->
+            <div class="rounded-lg border border-[var(--border)] p-3 space-y-2">
+              <div class="text-xs font-semibold">OLED Dark ("Winter Night")</div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#000000] border border-neutral-700 inline-block"></span><span>#000000 · True Black Canvas</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#161311] border border-neutral-700 inline-block"></span><span>#161311 · Warm Charcoal Card</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#F4B896] inline-block"></span><span>#F4B896 · Mulled Apricot Accent</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#F5EFEA] inline-block"></span><span>#F5EFEA · Warm Snow Text</span></div>
+              </div>
+            </div>
+
+            <!-- Light Palette -->
+            <div class="rounded-lg border border-[var(--border)] p-3 space-y-2">
+              <div class="text-xs font-semibold">Warm Light ("Winter Morning")</div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#FAF6F0] border border-neutral-300 inline-block"></span><span>#FAF6F0 · Warm Oat Canvas</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#F1E9DE] border border-neutral-300 inline-block"></span><span>#F1E9DE · Soft Linen Card</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#D98A6C] inline-block"></span><span>#D98A6C · Spiced Cinnamon Accent</span></div>
+                <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#2C241E] inline-block"></span><span>#2C241E · Espresso Text</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Screen & Interaction Structure -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold">Screen & Interaction Flow</h2>
+          <ul class="text-xs text-[var(--muted-foreground)] space-y-2 list-disc pl-4 leading-relaxed">
+            <li><strong class="text-[var(--foreground)]">Single-Screen Simplicity:</strong> Everything lives on one uncluttered screen—no nested menus required for daily use.</li>
+            <li><strong class="text-[var(--foreground)]">Quick Presets + Custom Interval:</strong> One-tap pills for <code>20m</code>, <code>30m</code>, and <code>1h</code>, plus a <code>Custom</code> option for any hours + minutes combination (e.g., every 45m or every 2h).</li>
+            <li><strong class="text-[var(--foreground)]">Live Countdown Ring:</strong> Shows exact time remaining until the next chime and the clock time it will ring.</li>
+            <li><strong class="text-[var(--foreground)]">Sound Preview:</strong> Tap <em>Test Chime</em> to preview the soft bell tone before leaving it running.</li>
+          </ul>
+        </div>
+
+        <!-- Proposed Android Tech Stack -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+          <h2 class="text-sm font-semibold">Proposed Android Architecture (Once Approved)</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[var(--muted-foreground)]">
+            <div class="p-2.5 rounded-lg border border-[var(--border)]">
+              <div class="font-medium text-[var(--foreground)]">UI: Kotlin + Jetpack Compose</div>
+              <div class="mt-0.5">Material 3 with custom OLED dark & warm light themes.</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--border)]">
+              <div class="font-medium text-[var(--foreground)]">Scheduling: AlarmManager</div>
+              <div class="mt-0.5">Exact background chimes even when screen is off or in Doze.</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--border)]">
+              <div class="font-medium text-[var(--foreground)]">Audio: Bundled Warm Chime</div>
+              <div class="mt-0.5">Gentle bell chime played via MediaPlayer / Notification channel.</div>
+            </div>
+            <div class="p-2.5 rounded-lg border border-[var(--border)]">
+              <div class="font-medium text-[var(--foreground)]">Persistence: DataStore</div>
+              <div class="mt-0.5">Remembers interval, active state, and theme across reboots.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const themes = {
+      dark: {
+        bg: '#000000',
+        surface: '#161311',
+        border: '#2B241F',
+        text: '#F5EFEA',
+        accent: '#F4B896',
+        accentText: '#1A110B',
+        ringTrack: '#221D19',
+        inputBg: '#0D0B0A',
+        icon: '☀'
+      },
+      light: {
+        bg: '#FAF6F0',
+        surface: '#F1E9DE',
+        border: '#E2D6C7',
+        text: '#2C241E',
+        accent: '#D98A6C',
+        accentText: '#FFFDFB',
+        ringTrack: '#E6DDD0',
+        inputBg: '#FAF6F0',
+        icon: '☾'
+      }
+    };
+
+    let currentTheme = 'dark';
+    let selectedPreset = 60; // minutes or 'custom'
+    let intervalMinutes = 60;
+    let isActive = true;
+    let remainingSeconds = 59 * 60 + 42;
+    let timerId = null;
+
+    function applyTheme() {
+      const t = themes[currentTheme];
+      const screen = document.getElementById('phone-screen');
+      screen.style.backgroundColor = t.bg;
+      screen.style.color = t.text;
+
+      document.querySelectorAll('.phone-surface').forEach(el => {
+        el.style.backgroundColor = t.surface;
+        el.style.borderColor = t.border;
+      });
+      document.querySelectorAll('.phone-input').forEach(el => {
+        el.style.backgroundColor = t.inputBg;
+        el.style.borderColor = t.border;
+        el.style.color = t.text;
+      });
+
+      document.getElementById('ring-track').setAttribute('stroke', t.ringTrack);
+      document.getElementById('ring-progress').setAttribute('stroke', t.accent);
+      document.getElementById('theme-icon').textContent = t.icon;
+
+      // Update top toggle buttons
+      const btnDark = document.getElementById('btn-dark');
+      const btnLight = document.getElementById('btn-light');
+      btnDark.style.backgroundColor = currentTheme === 'dark' ? 'var(--primary)' : 'transparent';
+      btnDark.style.color = currentTheme === 'dark' ? 'var(--primary-foreground)' : 'var(--foreground)';
+      btnLight.style.backgroundColor = currentTheme === 'light' ? 'var(--primary)' : 'transparent';
+      btnLight.style.color = currentTheme === 'light' ? 'var(--primary-foreground)' : 'var(--foreground)';
+
+      updatePresetStyles();
+      updateActionBtn();
+    }
+
+    function setTheme(mode) {
+      currentTheme = mode;
+      applyTheme();
+    }
+
+    function toggleTheme() {
+      setTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    }
+
+    function updatePresetStyles() {
+      const t = themes[currentTheme];
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const val = btn.getAttribute('data-preset');
+        const active = String(selectedPreset) === val;
+        btn.style.backgroundColor = active ? t.accent : t.surface;
+        btn.style.color = active ? t.accentText : t.text;
+        btn.style.borderColor = active ? t.accent : t.border;
+      });
+    }
+
+    function selectPreset(val) {
+      selectedPreset = val;
+      const customPanel = document.getElementById('custom-panel');
+      if (val === 'custom') {
+        customPanel.classList.remove('hidden');
+        updateCustom();
+      } else {
+        customPanel.classList.add('hidden');
+        intervalMinutes = val;
+        resetCountdown();
+      }
+      updatePresetStyles();
+      updateSubtitle();
+    }
+
+    function updateCustom() {
+      const h = Math.max(0, Math.min(24, parseInt(document.getElementById('custom-hours').value || '0', 10)));
+      const m = Math.max(0, Math.min(59, parseInt(document.getElementById('custom-mins').value || '0', 10)));
+      const total = Math.max(1, h * 60 + m);
+      intervalMinutes = total;
+      const parts = [];
+      if (h > 0) parts.push(`${h} hr`);
+      if (m > 0 || h === 0) parts.push(`${m} min`);
+      document.getElementById('custom-readout').textContent = parts.join(' ');
+      resetCountdown();
+      updateSubtitle();
+    }
+
+    function formatIntervalLabel(mins) {
+      if (mins >= 60 && mins % 60 === 0) {
+        const h = mins / 60;
+        return `${h} hr`;
+      }
+      if (mins > 60) {
+        return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+      }
+      return `${mins} min`;
+    }
+
+    function updateSubtitle() {
+      const sub = document.getElementById('status-subtitle');
+      sub.textContent = isActive
+        ? `Active · Every ${formatIntervalLabel(intervalMinutes)}`
+        : `Paused · ${formatIntervalLabel(intervalMinutes)}`;
+    }
+
+    function resetCountdown() {
+      remainingSeconds = intervalMinutes * 60;
+      renderCountdown();
+    }
+
+    function renderCountdown() {
+      const hrs = Math.floor(remainingSeconds / 3600);
+      const mins = Math.floor((remainingSeconds % 3600) / 60);
+      const secs = remainingSeconds % 60;
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('countdown-display').textContent =
+        hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+
+      const total = Math.max(1, intervalMinutes * 60);
+      const ratio = 1 - (remainingSeconds / total);
+      const circumference = 490;
+      document.getElementById('ring-progress').setAttribute('stroke-dashoffset', String(circumference * (1 - ratio)));
+
+      const nextDate = new Date(Date.now() + remainingSeconds * 1000);
+      document.getElementById('next-time-label').textContent =
+        isActive
+          ? 'at ' + nextDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+          : 'Paused';
+    }
+
+    function updateActionBtn() {
+      const t = themes[currentTheme];
+      const btn = document.getElementById('toggle-active-btn');
+      if (isActive) {
+        btn.textContent = 'Pause Chimes';
+        btn.style.backgroundColor = t.surface;
+        btn.style.color = t.text;
+        btn.style.border = `1px solid ${t.border}`;
+      } else {
+        btn.textContent = 'Start Chimes';
+        btn.style.backgroundColor = t.accent;
+        btn.style.color = t.accentText;
+        btn.style.border = `1px solid ${t.accent}`;
+      }
+    }
+
+    function toggleActive() {
+      isActive = !isActive;
+      updateSubtitle();
+      updateActionBtn();
+      renderCountdown();
+    }
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        // Gentle two-note warm bell chime
+        [523.25, 659.25].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.18 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.18 + 1.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.18);
+          osc.stop(now + idx * 0.18 + 1.45);
+        });
+      } catch (e) {
+        // Ignore if audio context blocked
+      }
+    }
+
+    setInterval(() => {
+      if (!isActive) return;
+      if (remainingSeconds > 0) {
+        remainingSeconds--;
+      } else {
+        playChime();
+        remainingSeconds = intervalMinutes * 60;
+      }
+      renderCountdown();
+    }, 1000);
+
+    applyTheme();
+    updateSubtitle();
+    renderCountdown();
+  </script>
+</body>
+</html>
