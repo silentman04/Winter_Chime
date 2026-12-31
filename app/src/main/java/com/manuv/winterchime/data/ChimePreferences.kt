@@ -27,6 +27,12 @@ enum class ThemeMode(val label: String) {
     SYSTEM("Auto")
 }
 
+enum class OutputMode(val label: String) {
+    SOUND("Sound"),
+    SOUND_AND_HAPTIC("Sound + Vibrate"),
+    HAPTIC_ONLY("Vibrate Only")
+}
+
 data class ChimeSettings(
     val intervalMinutes: Int = 60,
     val isCustomInterval: Boolean = false,
@@ -34,7 +40,13 @@ data class ChimeSettings(
     val nextChimeEpochMs: Long = 0L,
     val chimeSound: ChimeSound = ChimeSound.WARM_BELL,
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val useDynamicColor: Boolean = true
+    val useDynamicColor: Boolean = true,
+    val alignToClock: Boolean = false,
+    val outputMode: OutputMode = OutputMode.SOUND,
+    val quietHoursEnabled: Boolean = false,
+    val quietStartMinuteOfDay: Int = 22 * 60,
+    val quietEndMinuteOfDay: Int = 8 * 60,
+    val isQuietSleeping: Boolean = false
 )
 
 class ChimePreferences(private val context: Context) {
@@ -47,11 +59,17 @@ class ChimePreferences(private val context: Context) {
         val CHIME_SOUND = stringPreferencesKey("chime_sound")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val ALIGN_TO_CLOCK = booleanPreferencesKey("align_to_clock")
+        val OUTPUT_MODE = stringPreferencesKey("output_mode")
+        val QUIET_HOURS_ENABLED = booleanPreferencesKey("quiet_hours_enabled")
+        val QUIET_START_MIN = intPreferencesKey("quiet_start_minute_of_day")
+        val QUIET_END_MIN = intPreferencesKey("quiet_end_minute_of_day")
+        val IS_QUIET_SLEEPING = booleanPreferencesKey("is_quiet_sleeping")
     }
 
     val settingsFlow: Flow<ChimeSettings> = context.dataStore.data.map { prefs ->
         ChimeSettings(
-            intervalMinutes = (prefs[Keys.INTERVAL_MINUTES] ?: 60).coerceIn(1, 24 * 60),
+            intervalMinutes = (prefs[Keys.INTERVAL_MINUTES] ?: 60).coerceIn(1, 23 * 60 + 59),
             isCustomInterval = prefs[Keys.IS_CUSTOM] ?: false,
             isActive = prefs[Keys.IS_ACTIVE] ?: false,
             nextChimeEpochMs = prefs[Keys.NEXT_CHIME_MS] ?: 0L,
@@ -61,7 +79,15 @@ class ChimePreferences(private val context: Context) {
             themeMode = prefs[Keys.THEME_MODE]?.let {
                 runCatching { ThemeMode.valueOf(it) }.getOrNull()
             } ?: ThemeMode.DARK,
-            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true
+            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: true,
+            alignToClock = prefs[Keys.ALIGN_TO_CLOCK] ?: false,
+            outputMode = prefs[Keys.OUTPUT_MODE]?.let {
+                runCatching { OutputMode.valueOf(it) }.getOrNull()
+            } ?: OutputMode.SOUND,
+            quietHoursEnabled = prefs[Keys.QUIET_HOURS_ENABLED] ?: false,
+            quietStartMinuteOfDay = (prefs[Keys.QUIET_START_MIN] ?: (22 * 60)).coerceIn(0, 24 * 60 - 1),
+            quietEndMinuteOfDay = (prefs[Keys.QUIET_END_MIN] ?: (8 * 60)).coerceIn(0, 24 * 60 - 1),
+            isQuietSleeping = prefs[Keys.IS_QUIET_SLEEPING] ?: false
         )
     }
 
@@ -69,15 +95,50 @@ class ChimePreferences(private val context: Context) {
 
     suspend fun setInterval(minutes: Int, isCustom: Boolean) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.INTERVAL_MINUTES] = minutes.coerceIn(1, 24 * 60)
+            prefs[Keys.INTERVAL_MINUTES] = minutes.coerceIn(1, 23 * 60 + 59)
             prefs[Keys.IS_CUSTOM] = isCustom
         }
     }
 
-    suspend fun setActiveState(isActive: Boolean, nextChimeEpochMs: Long) {
+    suspend fun setActiveState(
+        isActive: Boolean,
+        nextChimeEpochMs: Long,
+        isQuietSleeping: Boolean = false
+    ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.IS_ACTIVE] = isActive
             prefs[Keys.NEXT_CHIME_MS] = nextChimeEpochMs
+            prefs[Keys.IS_QUIET_SLEEPING] = isQuietSleeping
+        }
+    }
+
+    suspend fun setAlignToClock(align: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ALIGN_TO_CLOCK] = align
+        }
+    }
+
+    suspend fun setOutputMode(mode: OutputMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.OUTPUT_MODE] = mode.name
+        }
+    }
+
+    suspend fun setQuietHoursEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.QUIET_HOURS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setQuietStartMinuteOfDay(minuteOfDay: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.QUIET_START_MIN] = minuteOfDay.coerceIn(0, 24 * 60 - 1)
+        }
+    }
+
+    suspend fun setQuietEndMinuteOfDay(minuteOfDay: Int) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.QUIET_END_MIN] = minuteOfDay.coerceIn(0, 24 * 60 - 1)
         }
     }
 

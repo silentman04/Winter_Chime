@@ -9,8 +9,22 @@ import android.content.Intent
 import android.os.Build
 import com.manuv.winterchime.MainActivity
 import com.manuv.winterchime.data.ChimePreferences
+import com.manuv.winterchime.data.ChimeSettings
 import com.manuv.winterchime.data.ChimeSound
 import androidx.core.app.NotificationCompat
+import java.text.SimpleDateFormat
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+import java.util.Date
+import java.util.Locale
+
+data class TriggerPlan(
+    val triggerAtMs: Long,
+    val isQuietSleeping: Boolean
+)
 
 object ChimeScheduler {
 
@@ -27,19 +41,97 @@ object ChimeScheduler {
         return alarmManager.canScheduleExactAlarms()
     }
 
-    suspend fun scheduleNext(context: Context, intervalMinutes: Int): Long {
-        val triggerAtMs = System.currentTimeMillis() + intervalMinutes * 60_000L
-        scheduleAt(context, triggerAtMs)
+    private fun nextMidnightAnchoredSlot(
+        reference: ZonedDateTime,
+        intervalMinutes: Int,
+        minLeadSeconds: Long
+    ): ZonedDateTime {
+        val dayStart = reference.truncatedTo(ChronoUnit.DAYS)
+        val minutesSinceMidnight = Duration.between(dayStart, reference).toMinutes()
+        val nextSlotMinutes = ((minutesSinceMidnight / intervalMinutes) + 1) * intervalMinutes
+        var candidate = if (nextSlotMinutes >= 24L * 60L) {
+            dayStart.plusDays(1)
+        } else {
+            dayStart.plusMinutes(nextSlotMinutes)
+        }
+        if (minLeadSeconds > 0L && Duration.between(reference, candidate).seconds < minLeadSeconds) {
+            val nextAfter = candidate.plusMinutes(intervalMinutes.toLong())
+            val candDayStart = candidate.truncatedTo(ChronoUnit.DAYS)
+            candidate = if (Duration.between(candDayStart, nextAfter).toMinutes() >= 24L * 60L) {
+                candDayStart.plusDays(1)
+            } else {
+                nextAfter
+            }
+        }
+        return candidate
+    }
+
+    fun computeNextTrigger(now: ZonedDateTime, settings: ChimeSettings): TriggerPlan {
+        val interval = settings.intervalMinutes.coerceIn(1, 23 * 60 + 59)
+        var candidate = if (settings.alignToClock) {
+            nextMidnightAnchoredSlot(now, interval, minLeadSeconds = 60L)
+        } else {
+            now.plusMinutes(interval.toLong())
+        }
+
+        var isQuietSleeping = false
+        if (settings.quietHoursEnabled && settings.quietStartMinuteOfDay != settings.quietEndMinuteOfDay) {
+            val candMin = candidate.hour * 60 + candidate.minute
+            val start = settings.quietStartMinuteOfDay
+            val end = settings.quietEndMinuteOfDay
+            val inQuietWindow = if (start < end) {
+                candMin in start until end
+            } else {
+                candMin >= start || candMin < end
+            }
+
+            if (inQuietWindow) {
+                var wakeTime = candidate.truncatedTo(ChronoUnit.DAYS).plusMinutes(end.toLong())
+                if (!wakeTime.isAfter(candidate)) {
+                    wakeTime = wakeTime.plusDays(1)
+                }
+                if (settings.alignToClock) {
+                    val wakeMin = wakeTime.hour * 60 + wakeTime.minute
+                    if (wakeMin % interval != 0) {
+                        wakeTime = nextMidnightAnchoredSlot(wakeTime, interval, minLeadSeconds = 0L)
+                    }
+                }
+                candidate = wakeTime
+                isQuietSleeping = true
+            }
+        }
+
+        return TriggerPlan(
+            triggerAtMs = candidate.toInstant().toEpochMilli(),
+            isQuietSleeping = isQuietSleeping
+        )
+    }
+
+    suspend fun scheduleNext(context: Context, intervalMinutes: Int? = null): Long {
         val prefs = ChimePreferences(context)
-        prefs.setActiveState(isActive = true, nextChimeEpochMs = triggerAtMs)
-        val settings = prefs.getCurrent()
+        val current = prefs.getCurrent()
+        val effectiveSettings = if (intervalMinutes != null) {
+            current.copy(intervalMinutes = intervalMinutes.coerceIn(1, 24 * 60))
+        } else {
+            current
+        }
+        val now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(System.currentTimeMillis()), ZoneId.systemDefault())
+        val plan = computeNextTrigger(now, effectiveSettings)
+
+        scheduleAt(context, plan.triggerAtMs)
+        prefs.setActiveState(
+            isActive = true,
+            nextChimeEpochMs = plan.triggerAtMs,
+            isQuietSleeping = plan.isQuietSleeping
+        )
         showOngoingCountdownNotification(
             context = context,
-            sound = settings.chimeSound,
-            intervalMinutes = intervalMinutes,
-            nextChimeEpochMs = triggerAtMs
+            sound = effectiveSettings.chimeSound,
+            intervalMinutes = effectiveSettings.intervalMinutes,
+            nextChimeEpochMs = plan.triggerAtMs,
+            isQuietSleeping = plan.isQuietSleeping
         )
-        return triggerAtMs
+        return plan.triggerAtMs
     }
 
     fun scheduleAt(context: Context, triggerAtMs: Long) {
@@ -77,7 +169,8 @@ object ChimeScheduler {
         context: Context,
         sound: ChimeSound,
         intervalMinutes: Int,
-        nextChimeEpochMs: Long
+        nextChimeEpochMs: Long,
+        isQuietSleeping: Boolean = false
     ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // Remove old IMPORTANCE_LOW channel so lockscreen visibility takes effect immediately
@@ -116,10 +209,22 @@ object ChimeScheduler {
             "$intervalMinutes min"
         }
 
+        val titleText = if (isQuietSleeping) {
+            "Quiet Hours · Sleeping"
+        } else {
+            "Winter Chime · Every $label"
+        }
+        val bodyText = if (isQuietSleeping) {
+            val wakeTime = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(nextChimeEpochMs))
+            "Next chime at $wakeTime"
+        } else {
+            "Next chime (${sound.displayName})"
+        }
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Winter Chime · Every $label")
-            .setContentText("Next chime (${sound.displayName})")
+            .setContentTitle(titleText)
+            .setContentText(bodyText)
             .setWhen(nextChimeEpochMs)
             .setShowWhen(true)
             .setUsesChronometer(true)

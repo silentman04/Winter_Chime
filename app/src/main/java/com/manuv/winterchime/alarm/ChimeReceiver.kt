@@ -24,7 +24,7 @@ class ChimeReceiver : BroadcastReceiver() {
                 val prefs = ChimePreferences(appContext)
                 val settings = prefs.getCurrent()
                 if (settings.isActive) {
-                    ChimePlayer.play(appContext, settings.chimeSound)
+                    ChimePlayer.playFeedback(appContext, settings.chimeSound, settings.outputMode)
                     ChimeScheduler.scheduleNext(appContext, settings.intervalMinutes)
                 }
             } finally {

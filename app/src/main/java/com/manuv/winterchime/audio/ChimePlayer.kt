@@ -6,7 +6,12 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import com.manuv.winterchime.data.ChimeSound
+import com.manuv.winterchime.data.OutputMode
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -26,6 +31,37 @@ object ChimePlayer {
         val amplitude: Double,
         val isTriangle: Boolean = false
     )
+
+    fun playFeedback(context: Context, sound: ChimeSound, outputMode: OutputMode) {
+        when (outputMode) {
+            OutputMode.SOUND -> play(context, sound)
+            OutputMode.HAPTIC_ONLY -> playHaptic(context)
+            OutputMode.SOUND_AND_HAPTIC -> {
+                playHaptic(context)
+                play(context, sound)
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun playHaptic(context: Context) {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            manager.defaultVibrator
+        } else {
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+
+        if (!vibrator.hasVibrator()) return
+
+        val timings = longArrayOf(0L, 75L, 120L, 75L)
+        val effect = if (vibrator.hasAmplitudeControl()) {
+            VibrationEffect.createWaveform(timings, intArrayOf(0, 95, 0, 120), -1)
+        } else {
+            VibrationEffect.createWaveform(timings, -1)
+        }
+        vibrator.vibrate(effect)
+    }
 
     fun play(context: Context, sound: ChimeSound) {
         val notes = when (sound) {

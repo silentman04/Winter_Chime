@@ -16,8 +16,10 @@ A minimal, battery-optimized Android application that plays gentle, customizable
 
 ## Features
 
-- **Flexible Intervals:** One-tap presets for **20m**, **30m**, and **1h**, plus a **Custom** hours & minutes picker.
-- **Three Built-in Chime Sounds:** Synthesized 16-bit PCM tones (**Warm Bell**, **Soft Marimba**, and **Winter Frost**) with instant in-app preview.
+- **Flexible Intervals:** One-tap presets for **20m**, **30m**, and **1h**, plus a **Custom** `0–23h 59m` stepper with direct numeric keyboard input.
+- **From Now & With Clock Timing:** Start chimes relative to **From Now** or aligned **With Clock** (anchored to `12:00 am` / `00:00`), with an in-app **How timing works** guide.
+- **Quiet Hours:** Configurable silent window (e.g. `10:00 pm – 8:00 am`) resolved deterministically with zero background polling, showing a `"Quiet Hours · Sleeping"` countdown on the lockscreen.
+- **Sound & Haptic Feedback:** Choose **Sound**, **Sound + Vibrate**, or **Vibrate Only** (gentle double-pulse waveform) alongside three synthesized 16-bit PCM tones (**Warm Bell**, **Soft Marimba**, and **Winter Frost**) with instant preview.
 - **Non-Intrusive Audio:** Plays via `USAGE_NOTIFICATION` with transient audio ducking (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`), so music or podcasts gently duck instead of pausing.
 - **Material 3 & Winter Pastel Theming:** Supports Android 12+ wallpaper-based **Dynamic Color** alongside a custom **Warm Winter Pastel** palette, with **Dark** (true `#000000` OLED black), **Light**, and **Auto** modes.
 - **Battery-Optimized Scheduling:** Uses `AlarmManager` (`setExactAndAllowWhileIdle`) with zero background polling or foreground services, and automatically reschedules after device reboots.
@@ -94,6 +96,6 @@ Pre-built APKs can be downloaded from the **GitHub Releases** page of this repos
 ## Verifying App Security
 
 Users who want extra assurance before installing can verify the app in three ways:
-1. **Inspect `AndroidManifest.xml`:** Confirm that only `SCHEDULE_EXACT_ALARM`, `POST_NOTIFICATIONS`, and `RECEIVE_BOOT_COMPLETED` are declared—no `INTERNET`, location, contacts, or storage permissions.
+1. **Inspect `AndroidManifest.xml`:** Confirm that only `SCHEDULE_EXACT_ALARM`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and `VIBRATE` are declared—no `INTERNET`, location, contacts, or storage permissions.
 2. **Build from Source:** All Kotlin source files are open and self-contained (`app/src/main/java/com/manuv/winterchime/`), with no obfuscated third-party binaries.
 3. **Verify APK Checksum:** Compare the SHA-256 hash of the downloaded APK against the published release hash.

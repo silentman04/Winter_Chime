@@ -1,6 +1,7 @@
 package com.manuv.winterchime.ui
 
 import android.Manifest
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,22 +14,30 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -37,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,10 +60,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -62,10 +80,12 @@ import com.manuv.winterchime.audio.ChimePlayer
 import com.manuv.winterchime.data.ChimePreferences
 import com.manuv.winterchime.data.ChimeSettings
 import com.manuv.winterchime.data.ChimeSound
+import com.manuv.winterchime.data.OutputMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -113,6 +133,7 @@ fun ChimeScreen(
     var customMins by remember(settings.intervalMinutes) {
         mutableIntStateOf(settings.intervalMinutes % 60)
     }
+    var showTimingInfo by remember { mutableStateOf(false) }
 
     val totalDurationMs = settings.intervalMinutes * 60_000L
     val remainingMs = if (settings.isActive && settings.nextChimeEpochMs > nowMs) {
@@ -141,10 +162,9 @@ fun ChimeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Top Bar
             Row(
@@ -161,10 +181,13 @@ fun ChimeScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (settings.isActive) {
-                            "Active · Every ${formatInterval(settings.intervalMinutes)}"
-                        } else {
-                            "Paused · ${formatInterval(settings.intervalMinutes)}"
+                        text = when {
+                            settings.isActive && settings.isQuietSleeping ->
+                                "Quiet Hours · ${formatInterval(settings.intervalMinutes)}"
+                            settings.isActive ->
+                                "Active · Every ${formatInterval(settings.intervalMinutes)}"
+                            else ->
+                                "Paused · ${formatInterval(settings.intervalMinutes)}"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
@@ -290,73 +313,174 @@ fun ChimeScreen(
                         )
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val isClockAligned = settings.alignToClock
+                    val showHoursUnit = remainingMs >= 3_600_000L
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    ) {
                         Text(
-                            text = "NEXT CHIME",
+                            text = if (settings.isActive && settings.isQuietSleeping) {
+                                "QUIET HOURS"
+                            } else {
+                                "NEXT CHIME"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             letterSpacing = 1.2.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = formatCountdown(remainingMs),
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.Light,
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (settings.isActive && settings.nextChimeEpochMs > 0L) {
-                                "at ${formatClockTime(settings.nextChimeEpochMs)}"
-                            } else {
-                                "Paused"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
+                            text = if (showHoursUnit) "hr : min : sec" else "min : sec",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        if (settings.isActive && settings.nextChimeEpochMs > 0L) {
+                            Text(
+                                text = if (settings.isQuietSleeping) {
+                                    "Next chime"
+                                } else {
+                                    "at ${formatClockTime(settings.nextChimeEpochMs)}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (settings.isQuietSleeping) {
+                                    "at ${formatClockTime(settings.nextChimeEpochMs)}"
+                                } else if (isClockAligned) {
+                                    "With Clock"
+                                } else {
+                                    "From Now"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = "Paused",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Primary Start / Pause Action + From Now / With Clock Toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (settings.isActive) {
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch { ChimeScheduler.cancel(context) }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = "Pause Chimes",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Text(
+                            text = "Start Chimes",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TimingModeButton(
+                            label = "From Now",
+                            selected = !settings.alignToClock,
+                            enabled = true,
+                            onClick = {
+                                scope.launch {
+                                    prefs.setAlignToClock(false)
+                                    if (settings.isActive) {
+                                        ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                                    }
+                                }
+                            }
+                        )
+                        TimingModeButton(
+                            label = "With Clock",
+                            selected = settings.alignToClock,
+                            enabled = true,
+                            onClick = {
+                                scope.launch {
+                                    prefs.setAlignToClock(true)
+                                    if (settings.isActive) {
+                                        ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                                    }
+                                }
+                            }
                         )
                     }
                 }
             }
 
-            // Primary Start / Pause Action right under the timer circle
-            if (settings.isActive) {
-                FilledTonalButton(
-                    onClick = {
-                        scope.launch { ChimeScheduler.cancel(context) }
-                    },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text(
+                    text = "How timing works ⓘ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Text(
-                        text = "Pause Chimes",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text(
-                        text = "Start Chimes",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                        .clickable { showTimingInfo = true }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
             }
 
             // Interval Presets
@@ -434,38 +558,51 @@ fun ChimeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 StepperBox(
-                                    label = "Hours",
+                                    label = "Hours (0–23)",
                                     value = customHours,
+                                    minValue = 0,
+                                    maxValue = 23,
                                     modifier = Modifier.weight(1f),
+                                    onValueChange = { nextHours ->
+                                        customHours = nextHours
+                                        if (customHours == 0 && customMins == 0) {
+                                            customMins = 1
+                                        }
+                                        applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
+                                    },
                                     onDecrement = {
                                         if (customHours > 0) {
                                             customHours--
+                                            if (customHours == 0 && customMins == 0) {
+                                                customMins = 1
+                                            }
                                             applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
                                         }
                                     },
                                     onIncrement = {
-                                        if (customHours < 24) {
+                                        if (customHours < 23) {
                                             customHours++
                                             applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
                                         }
                                     }
                                 )
+                                val minMins = if (customHours == 0) 1 else 0
                                 StepperBox(
-                                    label = "Minutes",
+                                    label = "Minutes ($minMins–59)",
                                     value = customMins,
+                                    minValue = minMins,
+                                    maxValue = 59,
                                     modifier = Modifier.weight(1f),
+                                    onValueChange = { nextMins ->
+                                        customMins = nextMins
+                                        applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
+                                    },
                                     onDecrement = {
-                                        if (customMins >= 5) {
-                                            customMins -= 5
-                                        } else if (customMins > 1) {
-                                            customMins = 1
-                                        } else if (customHours > 0) {
-                                            customMins = 0
-                                        }
+                                        customMins = stepMinutesDown(customMins, minMins)
                                         applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
                                     },
                                     onIncrement = {
-                                        customMins = if (customMins + 5 <= 55) customMins + 5 else 59
+                                        customMins = stepMinutesUp(customMins)
                                         applyCustom(customHours, customMins, settings.isActive, prefs, context, scope)
                                     }
                                 )
@@ -475,7 +612,122 @@ fun ChimeScreen(
                 }
             }
 
-            // Sound Selector (All 3 Chimes)
+            // Quiet Hours (Collapsible Card)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Quiet Hours",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (settings.quietHoursEnabled) {
+                                    "Silent ${formatMinuteOfDay(settings.quietStartMinuteOfDay)} – ${formatMinuteOfDay(settings.quietEndMinuteOfDay)}"
+                                } else {
+                                    "Off · Chimes ring anytime"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.quietHoursEnabled,
+                            onCheckedChange = { enabled ->
+                                scope.launch {
+                                    prefs.setQuietHoursEnabled(enabled)
+                                    if (settings.isActive) {
+                                        ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    AnimatedVisibility(visible = settings.quietHoursEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val h = settings.quietStartMinuteOfDay / 60
+                                    val m = settings.quietStartMinuteOfDay % 60
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute ->
+                                            scope.launch {
+                                                prefs.setQuietStartMinuteOfDay(hour * 60 + minute)
+                                                if (settings.isActive) {
+                                                    ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                                                }
+                                            }
+                                        },
+                                        h,
+                                        m,
+                                        false
+                                    ).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Text(
+                                    text = "Start: ${formatMinuteOfDay(settings.quietStartMinuteOfDay)}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val h = settings.quietEndMinuteOfDay / 60
+                                    val m = settings.quietEndMinuteOfDay % 60
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute ->
+                                            scope.launch {
+                                                prefs.setQuietEndMinuteOfDay(hour * 60 + minute)
+                                                if (settings.isActive) {
+                                                    ChimeScheduler.scheduleNext(context, settings.intervalMinutes)
+                                                }
+                                            }
+                                        },
+                                        h,
+                                        m,
+                                        false
+                                    ).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            ) {
+                                Text(
+                                    text = "End: ${formatMinuteOfDay(settings.quietEndMinuteOfDay)}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Feedback Mode & Sound Selector
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -483,22 +735,60 @@ fun ChimeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Chime Sound",
+                        text = "Feedback & Sound",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TextButton(
                         onClick = {
                             scope.launch(Dispatchers.IO) {
-                                ChimePlayer.play(context, settings.chimeSound)
+                                ChimePlayer.playFeedback(context, settings.chimeSound, settings.outputMode)
                             }
                         }
                     ) {
-                        Text("Test Selected ♪")
+                        Text(
+                            if (settings.outputMode == OutputMode.HAPTIC_ONLY) {
+                                "Test Vibration"
+                            } else {
+                                "Test Selected ♪"
+                            }
+                        )
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutputMode.entries.forEach { mode ->
+                        val selected = settings.outputMode == mode
+                        val weight = when (mode) {
+                            OutputMode.SOUND -> 0.85f
+                            OutputMode.SOUND_AND_HAPTIC -> 1.35f
+                            OutputMode.HAPTIC_ONLY -> 1.1f
+                        }
+                        IntervalPill(
+                            label = mode.label,
+                            selected = selected,
+                            compactText = true,
+                            modifier = Modifier.weight(weight),
+                            onClick = {
+                                scope.launch {
+                                    prefs.setOutputMode(mode)
+                                }
+                                scope.launch(Dispatchers.IO) {
+                                    ChimePlayer.playFeedback(context, settings.chimeSound, mode)
+                                }
+                            }
+                        )
+                    }
+                }
+
+                val isHapticOnly = settings.outputMode == OutputMode.HAPTIC_ONLY
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.alpha(if (isHapticOnly) 0.5f else 1f)
+                ) {
                     ChimeSound.entries.forEach { sound ->
                         val selected = settings.chimeSound == sound
                         Surface(
@@ -510,7 +800,8 @@ fun ChimeScreen(
                                             context = context,
                                             sound = sound,
                                             intervalMinutes = settings.intervalMinutes,
-                                            nextChimeEpochMs = settings.nextChimeEpochMs
+                                            nextChimeEpochMs = settings.nextChimeEpochMs,
+                                            isQuietSleeping = settings.isQuietSleeping
                                         )
                                     }
                                 }
@@ -572,6 +863,77 @@ fun ChimeScreen(
 
         }
     }
+
+    if (showTimingInfo) {
+        AlertDialog(
+            onDismissRequest = { showTimingInfo = false },
+            title = {
+                Text(
+                    text = "How Chime Timing Works",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "• From Now: Counts your exact interval starting from the moment you tap Start Chimes (e.g., 20m from 9:09 am chimes at 9:29 am, 9:49 am, …).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "• With Clock: Anchors your interval to 12:00 am (00:00) on the clock (e.g., 30m chimes at :00 and :30; 5h 59m chimes at 5:59 am, 11:58 am, …). The first countdown may be shorter so it lands on the next clock boundary.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTimingInfo = false }) {
+                    Text("Got it")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TimingModeButton(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxHeight()
+            .alpha(if (enabled) 1f else 0.4f),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            androidx.compose.ui.graphics.Color.Transparent
+        }
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1
+            )
+        }
+    }
 }
 
 @Composable
@@ -579,6 +941,7 @@ private fun IntervalPill(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    compactText: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -591,10 +954,18 @@ private fun IntervalPill(
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.padding(horizontal = if (compactText) 6.dp else 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = if (compactText) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.labelLarge
+                },
+                maxLines = 1,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
             )
         }
@@ -605,10 +976,26 @@ private fun IntervalPill(
 private fun StepperBox(
     label: String,
     value: Int,
+    minValue: Int,
+    maxValue: Int,
     modifier: Modifier = Modifier,
+    onValueChange: (Int) -> Unit,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit
 ) {
+    var textValue by remember(value) { mutableStateOf(value.toString()) }
+    var isFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    fun commitTypedValue() {
+        val parsed = textValue.toIntOrNull() ?: value
+        val clamped = parsed.coerceIn(minValue, maxValue)
+        textValue = clamped.toString()
+        if (clamped != value) {
+            onValueChange(clamped)
+        }
+    }
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
@@ -618,30 +1005,88 @@ private fun StepperBox(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(
+                1.dp,
+                if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDecrement, modifier = Modifier.width(38.dp)) {
+                TextButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onDecrement()
+                    },
+                    modifier = Modifier.width(38.dp)
+                ) {
                     Text("−", fontSize = 16.sp)
                 }
-                Text(
-                    text = value.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onBackground
+                BasicTextField(
+                    value = textValue,
+                    onValueChange = { raw ->
+                        val digits = raw.filter(Char::isDigit).take(2)
+                        textValue = digits
+                        val parsed = digits.toIntOrNull()
+                        if (parsed != null && parsed in minValue..maxValue) {
+                            onValueChange(parsed)
+                        }
+                    },
+                    singleLine = true,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            commitTypedValue()
+                            focusManager.clearFocus()
+                        }
+                    ),
+                    textStyle = TextStyle(
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (isFocused && !state.isFocused) {
+                                commitTypedValue()
+                            }
+                            isFocused = state.isFocused
+                        }
                 )
-                TextButton(onClick = onIncrement, modifier = Modifier.width(38.dp)) {
+                TextButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onIncrement()
+                    },
+                    modifier = Modifier.width(38.dp)
+                ) {
                     Text("+", fontSize = 16.sp)
                 }
             }
         }
     }
+}
+
+private fun stepMinutesUp(current: Int): Int {
+    if (current < 5) return 5
+    if (current < 55) return ((current / 5) + 1) * 5
+    return 59
+}
+
+private fun stepMinutesDown(current: Int, minMins: Int): Int {
+    if (current > 55) return 55
+    if (current > 5) return (((current - 1) / 5) * 5).coerceAtLeast(minMins)
+    return minMins
 }
 
 private fun applyCustom(
@@ -652,7 +1097,7 @@ private fun applyCustom(
     context: android.content.Context,
     scope: kotlinx.coroutines.CoroutineScope
 ) {
-    val total = (hours * 60 + mins).coerceIn(1, 24 * 60)
+    val total = (hours * 60 + mins).coerceIn(1, 23 * 60 + 59)
     scope.launch {
         prefs.setInterval(total, isCustom = true)
         if (isActive) {
@@ -686,4 +1131,12 @@ private fun formatCountdown(remainingMs: Long): String {
 
 private fun formatClockTime(epochMs: Long): String {
     return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(epochMs))
+}
+
+private fun formatMinuteOfDay(minuteOfDay: Int): String {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, (minuteOfDay / 60).coerceIn(0, 23))
+        set(Calendar.MINUTE, (minuteOfDay % 60).coerceIn(0, 59))
+    }
+    return SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
 }
